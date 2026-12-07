@@ -684,6 +684,9 @@ void setupAssemblyPrimitives(EncoderPrimitives &p, int cpuMask)
     if (cpuMask & X265_CPU_SVE2)
     {
         setupSve2Primitives(p);
+#ifdef HAVE_SVE_I8MM_DCT
+        setupDCTPrimitives_mmla(p);
+#endif
     }
 #endif
 #ifdef HAVE_SVE2_BITPERM

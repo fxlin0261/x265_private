@@ -25,6 +25,10 @@
 #include "dct-prim.h"
 #include "neon-sve-bridge.h"
 #include <arm_neon.h>
+#ifdef HAVE_SVE_I8MM_DCT
+#include "../cpu.h"
+#include <sys/auxv.h>
+#endif
 
 
 namespace
@@ -754,6 +758,32 @@ void dct32_sve(const int16_t *src, int16_t *dst, intptr_t srcStride)
     pass1Butterfly32_sve(src, coef, srcStride);
     pass2Butterfly32_sve(coef, dst);
 }
+
+#ifdef HAVE_SVE_I8MM_DCT
+extern "C" void PFX(dct16_mmla)(const int16_t*, int16_t*, intptr_t);
+extern "C" void PFX(dct32_mmla)(const int16_t*, int16_t*, intptr_t);
+
+template<dct_t mmla, dct_t sve>
+static void dct_mmla_if_vl256(const int16_t *src, int16_t *dst, intptr_t stride)
+{
+    // The primitive table is global, but Linux SVE vector length is per thread.
+    if (svcntb() == 32)
+        mmla(src, dst, stride);
+    else
+        sve(src, dst, stride);
+}
+
+void setupDCTPrimitives_mmla(EncoderPrimitives &p)
+{
+    // Linux reports SVE I8MM separately from Advanced SIMD I8MM.
+    const unsigned long sveI8mm = 1UL << 9; // HWCAP2_SVEI8MM
+    if (getauxval(AT_HWCAP2) & sveI8mm)
+    {
+        p.cu[BLOCK_16x16].dct = dct_mmla_if_vl256<PFX(dct16_mmla), dct16_sve>;
+        p.cu[BLOCK_32x32].dct = dct_mmla_if_vl256<PFX(dct32_mmla), dct32_sve>;
+    }
+}
+#endif
 
 void setupDCTPrimitives_sve(EncoderPrimitives &p)
 {

@@ -50,6 +50,9 @@ static inline int32x4_t rev32(const int32x4_t a)
 void setupDCTPrimitives_neon(EncoderPrimitives &p);
 #if defined(HAVE_SVE) && HAVE_SVE_BRIDGE
 void setupDCTPrimitives_sve(EncoderPrimitives &p);
+#ifdef HAVE_SVE_I8MM_DCT
+void setupDCTPrimitives_mmla(EncoderPrimitives &p);
+#endif
 #endif
 };
 
